@@ -2,9 +2,22 @@
 
 > **This is a fork.** All credit for the original script goes to its author, **ZhiYu ([@y252328](https://github.com/y252328))**:
 > [original repository](https://github.com/y252328/Instagram_Download_Button) · [Greasy Fork](https://greasyfork.org/en/scripts/406535-instagram-download-button).
-> This fork only keeps it working with the current Instagram web app. It is distributed under the same MIT license.
+> This fork keeps it working with the current Instagram web app and adds a few features. It is distributed under the same MIT license.
 >
-> **Install the fork:** [instagram-dl.user.js](https://raw.githubusercontent.com/marco-jardim/Instagram_Download_Button/master/instagram-dl.user.js) (it updates from this repository, not from Greasy Fork).
+> **Install the fork:** [instagram-dl.user.js](https://raw.githubusercontent.com/marco-jardim/Instagram_Download_Button/master/instagram-dl.user.js) (it updates from this repository, not from Greasy Fork). Tested with Violentmonkey on Chrome/Edge.
+>
+> ### Fork features (2.0.0)
+> * Buttons on feed posts, post pages, carousels, reels (`/reels/` and `/reel/`), stories, highlights and profiles: open, download, **download all** (whole carousel, story or highlight) and **copy media link**.
+> * **Stealth mode for stories** (on by default): watch stories and highlights in the normal viewer without marking them as seen. The script holds back the `PolarisStoriesV3SeenMutation` request the web app sends for each item; playback and navigation work as usual. Toggle it with the eye button in the story viewer or in the settings.
+> * **Download stories without viewing them:** the profile button (or opening a story link directly) shows Instagram's "View story" prompt with an extra "Download all without viewing" button.
+> * Settings panel (Violentmonkey menu or <kbd>Alt</kbd>+<kbd>O</kbd>): file name and date templates, caption saved as `.txt`, visible buttons, delay between downloads, debug log.
+> * Downloads go through `GM_download`: no CORS issues, no page memory limit. Folders in the file name template (`%id%/...`) need Violentmonkey's download mode set to "browser API"; otherwise `/` becomes `_`.
+> * Profile picture in HD when the user info API answers; it is often rate limited (HTTP 429), and then the 320 px version from the profile data is used.
+> * Media ids are computed from the post shortcode, and the media Instagram already loaded is reused, so most clicks need no extra request; caches expire with the CDN links.
+> * `MutationObserver` instead of a 500 ms timer, selectors based on accessible labels (Portuguese, English and Spanish UI), errors shown as toasts instead of failing silently.
+> * Shortcuts: <kbd>Alt</kbd>+<kbd>K</kbd> download, <kbd>Alt</kbd>+<kbd>I</kbd> open, <kbd>Alt</kbd>+<kbd>L</kbd> / <kbd>Alt</kbd>+<kbd>J</kbd> next / previous, <kbd>Alt</kbd>+<kbd>O</kbd> settings.
+>
+> Stealth mode and the reel/story fallbacks need the script to run in the page context (Violentmonkey's default "auto" injection on Instagram). If Violentmonkey falls back to content mode, the eye button turns orange and views are sent normally.
 >
 > ### Changes in 1.18.0 (fork)
 > * Use the same-origin `www.instagram.com/api/v1/media/{id}/info/` endpoint: `i.instagram.com` now answers HTTP 200 with `{"status":"fail"}`. Failed answers are no longer cached.
