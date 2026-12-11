@@ -8,8 +8,8 @@
 // @name:fr             Téléchargeur Instagram
 // @name:hi             इंस्टाग्राम डाउनलोडर
 // @name:ru             Загрузчик Instagram
-// @namespace           https://github.com/y252328/Instagram_Download_Button
-// @version             1.17.21
+// @namespace           https://github.com/marco-jardim/Instagram_Download_Button
+// @version             1.18.0
 // @compatible          chrome
 // @description         Add the download button and the open button to download or open profile picture and media in the posts, stories, and highlights in Instagram
 // @description:zh-TW   在Instagram頁面加入下載按鈕與開啟按鈕，透過這些按鈕可以下載或開啟大頭貼與貼文、限時動態、Highlight中的照片或影片
@@ -20,11 +20,15 @@
 // @description:fr      Ajoutez des boutons pour télécharger ou ouvrir des médias
 // @description:hi      मीडिया को डाउनलोड या खोलने के लिए बटन जोड़ें।
 // @description:ru      Добавьте кнопки для загрузки или открытия медиа
-// @author              ZhiYu
+// @author              ZhiYu (original), marco-jardim (fork)
+// @homepageURL         https://github.com/marco-jardim/Instagram_Download_Button
+// @supportURL          https://github.com/marco-jardim/Instagram_Download_Button/issues
 // @match               https://www.instagram.com/*
 // @icon                https://www.google.com/s2/favicons?sz=64&domain=instagram.com
 // @grant               none
 // @license             MIT
+// @downloadURL https://raw.githubusercontent.com/marco-jardim/Instagram_Download_Button/master/instagram-dl.user.js
+// @updateURL https://raw.githubusercontent.com/marco-jardim/Instagram_Download_Button/master/instagram-dl.user.js
 // ==/UserScript==
 
 // TO-DO:
@@ -59,8 +63,10 @@
     const datetimeTemplate = '%y%%m%%d%_%H%%M%%S%';
     // ==================
 
-    const postIdPattern = /^\/p\/([^/]+)\//;
-    const postUrlPattern = /instagram\.com\/p\/[\w-]+\//;
+    // post links and post pages may be prefixed with the username: /<username>/p/<code>/
+    const postIdPattern = /^\/(?:[\w.]+\/)?p\/([^/]+)\//;
+    const postUrlPattern = /instagram\.com\/(?:[\w.]+\/)?p\/[\w-]+\//;
+    const defaultAppId = '936619743392459';
 
     var svgDownloadBtn = `<svg version="1.1" id="Capa_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" height="24" width="24"
      viewBox="0 0 477.867 477.867" style="fill:%color;" xml:space="preserve">
@@ -174,7 +180,7 @@
         // check independent post page
         if (isPostPage()) {
             let savebtn = queryHas(document, 'div[role="button"] > div[role="button"]:not([style])', 'polygon[points="20 21 12 13.44 4 21 4 3 20 3 20 21"]') || queryHas(document, 'div[role="button"] > div[role="button"]:not([style])', 'path[d="M20 22a.999.999 0 0 1-.687-.273L12 14.815l-7.313 6.912A1 1 0 0 1 3 21V3a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1Z"]');
-            if (document.getElementsByClassName('custom-btn').length === 0) {
+            if (savebtn && document.getElementsByClassName('custom-btn').length === 0) {
                 if (savebtn.parentNode.querySelector('svg')) {
                     addCustomBtn(savebtn.parentNode.querySelector('svg'), iconColor, append2IndependentPost);
                 }
@@ -331,9 +337,14 @@
                         .split('/')
                         .pop();
                     mediaName = mediaName.substring(0, mediaName.lastIndexOf('.'));
-                    let datetime = new Date(articleNode.querySelector('time').getAttribute('datetime'));
-                    let posterName = articleNode.querySelector('header a') || findPostName(articleNode);
-                    posterName = posterName.getAttribute('href').replace(/\//g, '');
+                    // prefer the poster and upload time reported by the info api
+                    let mediaInfo = mediaInfoCache[url] || {};
+                    let datetime = mediaInfo.takenAt ? new Date(mediaInfo.takenAt * 1000) : new Date(articleNode.querySelector('time').getAttribute('datetime'));
+                    let posterName = mediaInfo.username;
+                    if (!posterName) {
+                        let posterNode = articleNode.querySelector('header a') || findPostName(articleNode);
+                        posterName = typeof posterNode === 'string' ? posterNode : posterNode.getAttribute('href').replace(/\//g, '');
+                    }
                     let postId = findPostId(articleNode);
                     let filename = filenameFormat(postFilenameTemplate, posterName, datetime, mediaName, postId, mediaIndex);
                     downloadResource(url, filename);
@@ -372,7 +383,7 @@
                     if (videoElem.hasAttribute('videoURL')) {
                         url = videoElem.getAttribute('videoURL');
                     } else if (url === null || url.includes('blob')) {
-                        url = await fetchVideoURL(articleNode, videoElem);
+                        url = getVideoUrlFromReactProps(videoElem) || await fetchVideoURL(articleNode, videoElem);
                     }
                 } else if (articleNode.querySelector('article  div[role] div > img')) {
                     // media type is image
@@ -383,7 +394,7 @@
             }
         } else {
             // multiple imgs or videos
-            const postView = location.pathname.startsWith('/p/');
+            const postView = isPostPage();
             let dotsElements = [...articleNode.querySelectorAll(`div._acnb`)];
             mediaIndex = [...dotsElements].reduce((result, element, index) => (element.classList.length === 2 ? index : result), null);
             if (mediaIndex === null) throw 'Cannot find the media index';
@@ -406,7 +417,7 @@
                     if (videoElem.hasAttribute('videoURL')) {
                         url = videoElem.getAttribute('videoURL');
                     } else if (url === null || url.includes('blob')) {
-                        url = await fetchVideoURL(articleNode, videoElem);
+                        url = getVideoUrlFromReactProps(videoElem) || await fetchVideoURL(articleNode, videoElem);
                     }
                 } else if (node.querySelector('img')) {
                     // media type is image
@@ -417,15 +428,42 @@
         return { url, mediaIndex };
     }
 
+    function getHighlightsProgressbarDivs() {
+        let progressbar = document.querySelector('div[style^="transform"]');
+        if (!progressbar || !progressbar.parentElement || !progressbar.parentElement.parentElement) return null;
+        return Array.from(progressbar.parentElement.parentElement.children);
+    }
+
     function findHighlightsIndex() {
+        let progressbarDivs = getHighlightsProgressbarDivs();
+        if (!progressbarDivs) return -1;
         let currentDivProgressbarDiv = document.querySelector('div[style^="transform"]').parentElement;
-        let progressbarRootDiv = currentDivProgressbarDiv.parentElement;
-        let progressbarDivs = progressbarRootDiv.children;
-        return Array.from(progressbarDivs).indexOf(currentDivProgressbarDiv);
+        return progressbarDivs.indexOf(currentDivProgressbarDiv);
+    }
+
+    function getVideoUrlFromReactProps(videoElem) {
+        // the web player keeps the progressive mp4 urls (hdSrc/sdSrc) of the playing video in its React props
+        try {
+            const fiberKey = Object.keys(videoElem).find(key => key.startsWith('__reactFiber$'));
+            let fiber = fiberKey ? videoElem[fiberKey] : null;
+            for (let depth = 0; fiber && depth < 30; depth++, fiber = fiber.return) {
+                const props = fiber.memoizedProps;
+                if (!props || typeof props !== 'object') continue;
+                const implementations = Array.isArray(props.implementations) ? props.implementations : [props.implementation];
+                for (const implementation of implementations) {
+                    const data = implementation && implementation.data;
+                    if (data && (data.hdSrc || data.sdSrc)) return data.hdSrc || data.sdSrc;
+                }
+            }
+        } catch (e) {
+            console.log(`Uncatched in getVideoUrlFromReactProps(): ${e}\n${e.stack}`);
+        }
+        return null;
     }
 
     let infoCache = {}; // key: media id, value: info json
     let mediaIdCache = {}; // key: post id, value: media id
+    let mediaInfoCache = {}; // key: media url, value: { username, takenAt } from the info api
     async function getUrlFromInfoApi(articleNode, mediaIdx = 0) {
         // return media url if found else return null
         // fetch flow:
@@ -444,8 +482,8 @@
                     let match = bodyScripts[i].text.match(appIdPattern);
                     if (match) return match[1];
                 }
-                console.log("Cannot find app id");
-                return null;
+                console.log(`Cannot find app id, using the default one (${defaultAppId})`);
+                return defaultAppId;
             }
 
             async function findMediaId(mediaIdx) {
@@ -479,7 +517,7 @@
                         let text = await resp.text();
                         let idMatch = text ? text.match(mediaIdPattern) : [];
                         let mediaId = null;
-                        for (let i = 0; i < idMatch.length; ++i) {
+                        for (let i = 0; idMatch && i < idMatch.length; ++i) {
                             if (idMatch[i]) mediaId = idMatch[i];
                         }
                         if (!mediaId) return null;
@@ -496,29 +534,56 @@
                             if (!window.location.href.includes('highlights')) {
                                 return match[1];
                             }
-                            let matchs = Array.from(scriptJson[i].text.matchAll(/"pk":"(\d+)","id":"[\d_]+"/g), match => match[1]);
+                            // the same media appears more than once and other reels can be embedded too,
+                            // so only trust the list when it lines up with the progress bars
+                            let matchs = [...new Set(Array.from(scriptJson[i].text.matchAll(/"pk":"(\d+)","id":"[\d_]+"/g), match => match[1]))];
+                            const progressbarDivs = getHighlightsProgressbarDivs();
                             const matchIndex = findHighlightsIndex();
-                            if (matchs.length > matchIndex) {
+                            if (progressbarDivs && matchs.length === progressbarDivs.length && matchIndex >= 0) {
                                 return matchs[matchIndex];
                             }
+                            return null;
                         }
                     }
                     return null;
                 }
 
-                return method1() || await method3() || method2();
+                // method 5: story images carry their media id, base64-encoded, in the ig_cache_key url param
+                function method5() {
+                    if (!window.location.pathname.includes('stories')) return null;
+                    let sectionNode = storyGetSectionNode(articleNode);
+                    if (!sectionNode) return null;
+                    for (const img of sectionNode.querySelectorAll('img')) {
+                        if (img.getBoundingClientRect().width <= 100) continue;
+                        try {
+                            const cacheKey = new URL(img.currentSrc || img.src).searchParams.get('ig_cache_key');
+                            const mediaId = cacheKey ? atob(decodeURIComponent(cacheKey).split('.')[0]) : null;
+                            if (mediaId && /^\d+$/.test(mediaId)) return mediaId;
+                        } catch (e) {
+                            console.log(`Cannot read ig_cache_key: ${e}`);
+                        }
+                    }
+                    return null;
+                }
+
+                return method1() || await method3() || method5() || method2();
             }
 
-            function getImgOrVedioUrl(item) {
-                if ("video_versions" in item) {
-                    return item.video_versions[0].url;
+            function getImgOrVedioUrl(item, owner) {
+                let url;
+                if (item.video_versions && item.video_versions.length > 0) {
+                    url = item.video_versions[0].url;
                 } else {
-                    return item.image_versions2.candidates[0].url;
+                    url = item.image_versions2.candidates[0].url;
                 }
+                mediaInfoCache[url] = {
+                    username: owner.user ? owner.user.username : null,
+                    takenAt: owner.taken_at || null
+                };
+                return url;
             }
 
             let appId = findAppId();
-            if (!appId) return null;
             let headers = {
                 method: 'GET',
                 headers: {
@@ -535,23 +600,28 @@
                 return null;
             }
             if (!(mediaId in infoCache)) {
-                let url = 'https://i.instagram.com/api/v1/media/' + mediaId + '/info/';
+                // i.instagram.com now answers 200 with {"status":"fail"}; the same-origin endpoint still works
+                let url = 'https://www.instagram.com/api/v1/media/' + mediaId + '/info/';
                 let resp = await fetch(url, headers);
                 if (resp.status !== 200) {
                     console.log(`Fetch info API failed with status code: ${resp.status}`);
-                    console.log(`context: ${JSON.stringify(await resp.json(), space=2)}`);
+                    console.log(`context: ${JSON.stringify(await resp.json(), null, 2)}`);
                     return null;
                 }
                 let respJson = await resp.json();
+                if (respJson.status !== 'ok' || !Array.isArray(respJson.items) || respJson.items.length === 0) {
+                    console.log(`Info API returned no media: ${respJson.message || respJson.status}`);
+                    return null;
+                }
                 infoCache[mediaId] = respJson;
             }
             let infoJson = infoCache[mediaId];
             if ('carousel_media' in infoJson.items[0]) {
                 // multi-media post
-                return getImgOrVedioUrl(infoJson.items[0].carousel_media[mediaIdx]);
+                return getImgOrVedioUrl(infoJson.items[0].carousel_media[mediaIdx], infoJson.items[0]);
             } else {
                 // single media post
-                return getImgOrVedioUrl(infoJson.items[0]);
+                return getImgOrVedioUrl(infoJson.items[0], infoJson.items[0]);
             }
         } catch (e) {
             console.log(`Uncatched in getUrlFromInfoApi(): ${e}\n${e.stack}`);
@@ -583,11 +653,17 @@
         } else {
             // first H2 with a direction set
             const el = document.querySelector('h2[dir]');
-            return el.innerText;
+            return el ? el.innerText : 'unknown';
         }
+        return 'unknown';
     }
 
     function findPostId(articleNode) {
+        // on a post page, the url is the only reliable source: the page also links to other posts of the author
+        if (articleNode && articleNode.tagName === 'MAIN') {
+            let match = window.location.pathname.match(postIdPattern);
+            if (match) return match[1];
+        }
         let aNodes = articleNode.querySelectorAll('a');
         for (let i = 0; i < aNodes.length; ++i) {
             let link = aNodes[i].getAttribute('href');
@@ -631,24 +707,37 @@
         // extract url from target story and download or open it
         let sectionNode = storyGetSectionNode(target);
         let url = await storyGetUrl(target, sectionNode);
+        if (!url) {
+            console.log('Err: not find media at handle story');
+            return;
+        }
         const posterUrlPat = /\/stories\/(.*)\/.*\//
         // download or open media url
         if (target.getAttribute('class').includes('download-btn')) {
             let mediaName = url.split('?')[0].split('\\').pop().split('/').pop();
             mediaName = mediaName.substring(0, mediaName.lastIndexOf('.'));
-            let datetime = new Date(sectionNode.querySelector('time').getAttribute('datetime'));
-            let posterName = "unkown";
+            let mediaInfo = mediaInfoCache[url] || {};
+            let datetime = mediaInfo.takenAt ? new Date(mediaInfo.takenAt * 1000) : new Date(sectionNode.querySelector('time').getAttribute('datetime'));
+            let posterName = mediaInfo.username || "unkown";
             // method 1
             const posterNameHeader = sectionNode.querySelector('header a');
-            if (posterNameHeader) {
+            if (posterName === "unkown" && posterNameHeader) {
                 posterName = posterNameHeader.getAttribute('href').replace(/\//g, '');
             }
 
             // method 2
             if (posterName === "unkown") {
                 const match = window.location.pathname.match(posterUrlPat);
-                if (match) {
+                if (match && match[1] !== 'highlights') {
                     posterName = match[1];
+                }
+            }
+
+            // method 3: the first profile link (/<username>/) inside the viewer
+            if (posterName === "unkown") {
+                const profileLink = Array.from(sectionNode.querySelectorAll('a[href]')).find(a => /^\/[\w.]+\/$/.test(a.getAttribute('href')));
+                if (profileLink) {
+                    posterName = profileLink.getAttribute('href').replace(/\//g, '');
                 }
             }
             let filename = filenameFormat(storyFilenameTemplate, posterName, datetime, mediaName);
@@ -682,7 +771,14 @@
                 }
                 url = sectionNode.querySelector('img[decoding="sync"]').getAttribute('src');
             } else if (sectionNode.querySelector('video')) {
-                url = sectionNode.querySelector('video').getAttribute('src');
+                let videoElem = sectionNode.querySelector('video');
+                url = getVideoUrlFromReactProps(videoElem) || videoElem.getAttribute('src');
+            } else {
+                // story images no longer carry decoding="sync": take the largest image of the viewer (skips the avatar)
+                let img = Array.from(sectionNode.querySelectorAll('img')).reduce((best, img) => (!best || img.getBoundingClientRect().width > best.getBoundingClientRect().width ? img : best), null);
+                if (img && img.getBoundingClientRect().width > 100) {
+                    url = img.currentSrc || img.getAttribute('src');
+                }
             }
         }
         return url;

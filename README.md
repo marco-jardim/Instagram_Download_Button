@@ -1,4 +1,20 @@
 # Instagram Download Button
+
+> **This is a fork.** All credit for the original script goes to its author, **ZhiYu ([@y252328](https://github.com/y252328))**:
+> [original repository](https://github.com/y252328/Instagram_Download_Button) · [Greasy Fork](https://greasyfork.org/en/scripts/406535-instagram-download-button).
+> This fork only keeps it working with the current Instagram web app. It is distributed under the same MIT license.
+>
+> **Install the fork:** [instagram-dl.user.js](https://raw.githubusercontent.com/marco-jardim/Instagram_Download_Button/master/instagram-dl.user.js) (it updates from this repository, not from Greasy Fork).
+>
+> ### Changes in 1.18.0 (fork)
+> * Use the same-origin `www.instagram.com/api/v1/media/{id}/info/` endpoint: `i.instagram.com` now answers HTTP 200 with `{"status":"fail"}`. Failed answers are no longer cached.
+> * Recognize post URLs prefixed with the username (`/<username>/p/<code>/`), so the buttons show up on post pages again.
+> * Highlights: only trust the embedded media id list when it lines up with the progress bars, read the media id of images from their `ig_cache_key`, and fall back to the player's progressive mp4 URL for videos.
+> * Story images no longer have `decoding="sync"`: fall back to the largest image of the viewer.
+> * File names use the username and upload time returned by the API.
+> * Guard against a missing save button on post pages and a text-only poster name.
+> * Fix the `space=2` argument in an error log, which throws under strict mode.
+
 [Github](https://github.com/y252328/Instagram_Download_Button), [Greasy Fork](https://greasyfork.org/en/scripts/406535-instagram-download-button) ~~, [OpenUserJS](https://openuserjs.org/scripts/y252328/Instagram_Download_Button)~~
 
 ##  In the future, I will focus on fixing the bugs that happen in my environment if I have the free time
