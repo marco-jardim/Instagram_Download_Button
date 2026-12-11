@@ -11,7 +11,7 @@
 // @name:hi             इंस्टाग्राम डाउनलोडर
 // @name:ru             Загрузчик Instagram
 // @namespace           https://github.com/marco-jardim/Instagram_Download_Button
-// @version             2.0.0
+// @version             2.0.1
 // @compatible          chrome
 // @description         Add download, open, download-all and copy-link buttons to posts, reels, stories, highlights and profile pictures on Instagram
 // @description:zh-TW   在Instagram頁面加入下載按鈕與開啟按鈕，透過這些按鈕可以下載或開啟大頭貼與貼文、限時動態、Highlight中的照片或影片
@@ -796,14 +796,19 @@
             .idb-toast.idb-ok { border-left-color: #58c322; }
             .idb-toast.idb-error { border-left-color: #ed4956; }
             .idb-modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 2147483646; display: flex; align-items: center; justify-content: center; }
-            .idb-panel { background: #fff; color: #262626; border-radius: 12px; padding: 20px; width: min(520px, 92vw); font: 14px/1.4 system-ui, sans-serif; }
-            .idb-panel h2 { margin: 0 0 12px; font-size: 16px; }
-            .idb-panel label { display: block; margin: 10px 0 4px; font-weight: 600; }
-            .idb-panel input[type=text], .idb-panel input[type=number] { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #dbdbdb; border-radius: 6px; }
-            .idb-panel small { color: #737373; }
+            /* Instagram's theme variables hold "r, g, b" triplets and follow its light/dark setting */
+            .idb-panel { background: rgb(var(--ig-elevated-background, 255, 255, 255)); color: rgb(var(--ig-primary-text, 38, 38, 38));
+                         border-radius: 12px; padding: 20px; width: min(520px, 92vw); font: 14px/1.4 system-ui, sans-serif; color-scheme: light; }
+            .__fb-dark-mode .idb-panel { color-scheme: dark; }
+            .idb-panel h2 { margin: 0 0 12px; font-size: 16px; color: inherit; }
+            .idb-panel label { display: block; margin: 10px 0 4px; font-weight: 600; color: inherit; }
+            .idb-panel input[type=text], .idb-panel input[type=number] { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 6px;
+                         border: 1px solid rgb(var(--ig-stroke, 219, 219, 219)); background: rgb(var(--ig-secondary-background, 250, 250, 250)); color: inherit; }
+            .idb-panel small { color: rgb(var(--ig-secondary-text, 115, 115, 115)); }
             .idb-panel .idb-check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
             .idb-panel .idb-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-            .idb-panel button { padding: 6px 14px; border-radius: 8px; border: 0; cursor: pointer; font-weight: 600; }
+            .idb-panel button { padding: 6px 14px; border-radius: 8px; border: 0; cursor: pointer; font-weight: 600;
+                         background: rgb(var(--ig-secondary-button-background, 239, 239, 239)); color: inherit; }
             .idb-panel .idb-primary { background: #0095f6; color: #fff; }
         `;
         (document.head || document.documentElement).appendChild(style);
