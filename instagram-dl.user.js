@@ -5,11 +5,13 @@
 // @name:ja             Instagram ダウンローダー
 // @name:ko             Instagram 다운로더
 // @name:es             Descargador de Instagram
+// @name:pt             Baixador do Instagram
+// @name:pt-BR          Baixador do Instagram
 // @name:fr             Téléchargeur Instagram
 // @name:hi             इंस्टाग्राम डाउनलोडर
 // @name:ru             Загрузчик Instagram
 // @namespace           https://github.com/marco-jardim/Instagram_Download_Button
-// @version             1.18.0
+// @version             1.18.1
 // @compatible          chrome
 // @description         Add the download button and the open button to download or open profile picture and media in the posts, stories, and highlights in Instagram
 // @description:zh-TW   在Instagram頁面加入下載按鈕與開啟按鈕，透過這些按鈕可以下載或開啟大頭貼與貼文、限時動態、Highlight中的照片或影片
@@ -17,6 +19,8 @@
 // @description:ja      メディアをダウンロードまたは開くためのボタンを追加します
 // @description:ko      미디어를 다운로드하거나 여는 버튼을 추가합니다
 // @description:es      Agregue botones para descargar o abrir medios
+// @description:pt      Adiciona botões para baixar ou abrir mídias
+// @description:pt-BR   Adiciona botões para baixar ou abrir mídias
 // @description:fr      Ajoutez des boutons pour télécharger ou ouvrir des médias
 // @description:hi      मीडिया को डाउनलोड या खोलने के लिए बटन जोड़ें।
 // @description:ru      Добавьте кнопки для загрузки или открытия медиа
